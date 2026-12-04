@@ -16,6 +16,8 @@ concurrency:
 jobs:
   deploy:
     name: Apply and publish
+    # Skipped until the deploy role exists (see README, "Before the first deploy").
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
