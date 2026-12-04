@@ -19,8 +19,7 @@ infra/               Terraform for this project: bucket, CloudFront, apex A/AAAA
 1. In the `infra` repo, add `personal-site` to the `projects` map and apply it. Its deploy role must be allowed to create Route 53 records in the shared zone and its own CloudFront distribution.
 2. In this repo's GitHub settings, set repository variables `AWS_DEPLOY_ROLE_ARN` (the role from step 1) and `TF_STATE_BUCKET` (the shared state bucket).
 3. Create a `production` environment (add yourself as a required reviewer if the plan allows it).
-4. Pin `aws-actions/configure-aws-credentials` in `deploy.yml` to a commit SHA.
-5. Merge to `main`.
+4. Merge to `main`.
 
 ## Local preview
 
