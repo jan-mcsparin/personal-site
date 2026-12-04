@@ -56,6 +56,9 @@ jobs:
       - name: Scan
         run: trivy config --exit-code 1 .
 
+      - name: Scan for secrets
+        run: trivy fs --scanners secret --exit-code 1 .
+
       - name: Validate
         run: |
           for stack in infra; do
