@@ -2,7 +2,7 @@
 #   terraform init -backend-config="bucket=<name>"
 terraform {
   backend "s3" {
-    key          = "projects/jan-mcsparin-site/terraform.tfstate"
+    key          = "projects/personal-site/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true
