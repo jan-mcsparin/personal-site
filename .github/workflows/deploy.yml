@@ -1,0 +1,54 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Apply and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the pinned Terraform version
+        id: terraform_version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.terraform_version.outputs.version }}
+          terraform_wrapper: false
+
+      # TODO: pin to a commit SHA, like the other actions, before the first deploy.
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Terraform apply
+        env:
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          terraform -chdir=infra init -input=false -backend-config="bucket=${STATE_BUCKET}"
+          terraform -chdir=infra apply -input=false -auto-approve
+
+      - name: Publish the site
+        run: |
+          bucket=$(terraform -chdir=infra output -raw bucket_name)
+          distribution=$(terraform -chdir=infra output -raw distribution_id)
+          aws s3 sync site/ "s3://${bucket}/" --delete --cache-control "public, max-age=300"
+          aws cloudfront create-invalidation --distribution-id "${distribution}" --paths "/*"
