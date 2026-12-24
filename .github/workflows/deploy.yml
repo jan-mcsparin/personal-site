@@ -16,8 +16,6 @@ concurrency:
 jobs:
   deploy:
     name: Apply and publish
-    # Skipped until the deploy role exists (see README, "Before the first deploy").
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -35,17 +33,21 @@ jobs:
           terraform_version: ${{ steps.terraform_version.outputs.version }}
           terraform_wrapper: false
 
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
+          mask-aws-account-id: true
 
+      # This repo's logs are public: show the counts and any errors, not the plan.
       - name: Terraform apply
+        shell: bash
         env:
-          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
         run: |
-          terraform -chdir=infra init -input=false -backend-config="bucket=${STATE_BUCKET}"
-          terraform -chdir=infra apply -input=false -auto-approve
+          terraform -chdir=infra init -input=false -lockfile=readonly -backend-config="bucket=${STATE_BUCKET}"
+          terraform -chdir=infra apply -no-color -input=false -lock-timeout=5m -auto-approve \
+            | grep -E '^(Plan:|No changes\.|Apply complete!)'
 
       - name: Publish the site
         run: |
