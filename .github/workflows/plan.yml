@@ -1,0 +1,52 @@
+name: Plan
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+
+# Not cancelled midway: a plan holds the state lock while it runs.
+concurrency:
+  group: plan-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan summary
+    # Forks can't sign in to AWS.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the pinned Terraform version
+        id: terraform_version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.terraform_version.outputs.version }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Init
+        env:
+          STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: terraform -chdir=infra init -input=false -backend-config="bucket=${STATE_BUCKET}"
+
+      # This repo's logs are public: show the counts and any errors, not the plan.
+      - name: Plan
+        run: |
+          terraform -chdir=infra plan -no-color -input=false -lock-timeout=5m > "$RUNNER_TEMP/plan.txt"
+          summary=$(grep -E '^(Plan:|No changes\.)' "$RUNNER_TEMP/plan.txt" || echo "Only outputs change.")
+          echo "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
