@@ -42,7 +42,7 @@ jobs:
       - name: Init
         env:
           STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
-        run: terraform -chdir=infra init -input=false -backend-config="bucket=${STATE_BUCKET}"
+        run: terraform -chdir=infra init -input=false -lockfile=readonly -backend-config="bucket=${STATE_BUCKET}"
 
       # This repo's logs are public: show the counts and any errors, not the plan.
       - name: Plan

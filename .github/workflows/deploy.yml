@@ -45,8 +45,8 @@ jobs:
         env:
           STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
         run: |
-          terraform -chdir=infra init -input=false -backend-config="bucket=${STATE_BUCKET}"
-          terraform -chdir=infra apply -no-color -input=false -auto-approve \
+          terraform -chdir=infra init -input=false -lockfile=readonly -backend-config="bucket=${STATE_BUCKET}"
+          terraform -chdir=infra apply -no-color -input=false -lock-timeout=5m -auto-approve \
             | grep -E '^(Plan:|No changes\.|Apply complete!)'
 
       - name: Publish the site
